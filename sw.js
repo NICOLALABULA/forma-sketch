@@ -1,2 +1,2 @@
-self.addEventListener('install',e=>e.waitUntil(caches.open('forma2').then(c=>c.addAll(['./','./main.js','./quest.js','./icon.svg','./manifest.webmanifest']))))
+self.addEventListener('install',e=>e.waitUntil(caches.open('forma3').then(c=>c.addAll(['./','./main.js','./quest.js','./icon.svg','./manifest.webmanifest']))))
 self.addEventListener('fetch',e=>{if(['./','./index.html','./main.js','./quest.js','./icon.svg','./manifest.webmanifest'].some(s=>new URL(s,self.location).href===e.request.url))e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||caches.match('./'))))})
