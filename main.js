@@ -188,7 +188,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catc
 
 function pickWork(){
  if(m===4&&!pic){$('result').textContent='请先上传参考图，再选择你的画作。';return}
- const input=document.createElement('input')
+ const input=document.getElementById("workFile")||document.createElement('input');input.id='workFile';input.hidden=true;input.value='';document.body.appendChild(input)
  input.type='file';input.accept='image/*'
  input.onchange=()=>{
   const file=input.files[0];if(!file)return
