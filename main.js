@@ -1,9 +1,38 @@
-const $=id=>document.getElementById(id),names=['线段定位','平面定位','角度复刻','长宽比例','图形复刻'],icons=['M4 21H48M4 15v12m44-12v12','M10 4h32v32H10zM21 5v30M31 5v30M11 15h30M11 25h30','M46 32H6L37 6M22 32Q22 26 18 22','M4 9h44v24H4zM4 4h44M24 10v22','M4 34L21 5l16 29zM27 13h20v21H27z'],modes=[['中点','三等分','任意点','多点'],['中心','三等分点','任意点','多点'],['角度','角度与长度','夹角','折线','弧线'],['矩形','椭圆','比例填空'],['一根线','基础图形','几何组合','简笔人物','自定义图片','从点到画']]
+const $=id=>document.getElementById(id),names=['线段定位','平面定位','角度复刻','长宽比例','图形复刻'],icons=['M4 21H48M4 15v12m44-12v12','M10 4h32v32H10zM21 5v30M31 5v30M11 15h30M11 25h30','M46 32H6L37 6M22 32Q22 26 18 22','M4 9h44v24H4zM4 4h44M24 10v22','M4 34L21 5l16 29zM27 13h20v21H27z'],modes=[['中点','三等分','任意点','多点'],['中心','三等分点','任意点','多点'],['角度','角度与长度','夹角','折线','弧线','角度填空'],['矩形','椭圆','比例填空'],['一根线','基础图形','几何组合','简笔人物','自定义图片','从点到画']]
 let k=0,m=2,diff=1,grid=[0,0],N=3,goal=[],ink=[],redo=[],done=false,active=false,tool=0,free=true,pic=null,step=0,layers=[],anchors=[],mark=false,overlay=true,heat=false,started,limit=0,memory=0,strict=false,session=0,duration=0,plan=[0,1,2,3,4],index=0,log=JSON.parse(savedData.forma||'[]'),factor=1,peek=false,contrast=1,crop=0
 const rnd=()=>.09+.82*Math.random(),point=()=>[rnd(),rnd()],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>',sel=(arr,v,f)=>'<select onchange="'+f+'">'+arr.map((s,i)=>'<option value="'+i+'" '+(v==i?'selected':'')+'>'+s+'</option>').join('')+'</select>',shape=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],oval=(x,y,w,h)=>Array.from({length:81},(_,i)=>[x+w*Math.cos(i*Math.PI/40),y+h*Math.sin(i*Math.PI/40)]),guided=()=>k==4&&m==5,dots=()=>k<2||guided()&&[1,2].includes(step),manual=()=>k==4&&m>=4&&pic
 function choose(i,j=[2,2,0,0,0][i]){if(i&&diff==2)diff=1;k=i;m=j;step=0;layers=[];mark=false;tool=k==2&&m!=4||k==4&&!m?1:0;next()}
 levels[6][0]='九宫定位'
 let ratioValue=1,vertical=false,ratioUnit=savedData.ratioUnit==='0.25' ? 0.25 : 0.5
+const isDegrees=()=>k===2&&m===5
+const angles=[15,30,45,60,75,90]
+let deck=[],degrees=0,guess=null
+function nextDegrees(){
+ if(!deck.length)deck=angles.slice()
+ const index=Math.floor(Math.random()*deck.length)
+ degrees=deck.splice(index,1)[0]
+ goal=[degreeLine(degrees)]
+}
+function degreeLine(v){
+ const t=v*Math.PI/180
+ return [[.14,.86],[.14+.72*Math.cos(t),.86-.72*Math.sin(t)]]
+}
+function degreeForm(){
+ $('extra').innerHTML=''
+ $('hint').textContent='估算斜线与水平线的夹角。每轮 6 题，每个角度出现一次。'
+ $('pad').parentElement.insertAdjacentHTML('beforeend','<form id="ratioForm" style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px" onsubmit="event.preventDefault();score()"><strong>夹角是多少度？</strong><div style="font-size:26px"><input id="degreeInput" aria-label="角度" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="?" style="background:var(--w);width:105px;text-align:center;font-size:24px"> °</div><small>15°　30°　45°　60°　75°　90°</small></form>')
+}
+function degreeDrawing(c,map,size,i){
+ if(i&&!done)return
+ let origin=map([.14,.86]),[x,y]=origin
+ path(c,[origin,map([.86,.86])],'#65796e',2)
+ const ray=(v,color,width)=>{
+  path(c,degreeLine(v).map(map),color,width)
+  c.beginPath();c.arc(x,y,size*.15,-v*Math.PI/180,0);c.strokeStyle=color;c.lineWidth=2;c.stroke()
+ }
+ if(i&&guess!==null)ray(guess,'#da753c',4)
+ if(!i||overlay)ray(degrees,done?'#168575':'#283f37',2.6)
+}
 const quiz=()=>k===3&&m===2
 function next(){
 factor=diff?(.57+Math.random()*.24):1
@@ -11,6 +40,7 @@ let a=rnd(),b=rnd(),w=.31+.54*Math.random(),h=.31+.54*Math.random(),x=(1-w)/2,y=
 if(k<2)goal=(m==0?[[.5,.5]]:m==1?(k?[1/3,2/3].flatMap(i=>[[i,1/3],[i,2/3]]):[[1/3,.5],[2/3,.5]]):Array.from({length:m==2?1:N},()=>k?point():[rnd(),.5])).map(p=>[p])
 if(k<2&&m==1)goal=[goal[Math.floor(Math.random()*goal.length)]]
 if(k==2||k==4)goal=[[[.11,a],[.89,b]]]
+if(isDegrees())nextDegrees()
 if(k==2&&m<2){let t=Math.random()*Math.PI;goal=[[-1,1].map(v=>[.5+v*.39*Math.cos(t),.5+v*.39*Math.sin(t)])]}if(k==2&&m==2)goal=[[[.1,a],[.51,.85]],[[.51,.85],[.9,b]]]
 if(k==2&&m==3)goal=[[[.1,a],[.3,.19],[.6,.8],[.9,b]]]
 if(k==2&&m==4)goal=[oval(.5,.5,.39,.28).slice(7,62)]
@@ -27,10 +57,10 @@ if(m==2)goal=[shape(.14,.36,.44,.45),[[.14,.36],[.33,.2],[.77,.2],[.58,.36]],[[.
 if(m>=3)goal=[oval(.5,.27,.105,.11),[[.23,.21],[.48,.035],[.65,.21],[.23,.21]],[[.47,.38],[.28,.73],[.74,.73],[.53,.38]],[[.42,.47],[.25,.54],[.14,.41]],[[.59,.49],[.83,.39]],[[.43,.73],[.39,.93],[.31,.93]],[[.57,.73],[.66,.9],[.75,.9]],[[.46,.27],[.46,.29]],[[.54,.27],[.54,.29]]]
 }
 reset()}
-function reset(){$('ratioForm')?.remove();work=null;past=[];pointer=null;ink=[];redo=[];done=false;active=false;overlay=true;heat=false;started=Date.now();$('result').innerHTML='';ui()}
+function reset(){guess=null;$('ratioForm')?.remove();work=null;past=[];pointer=null;ink=[];redo=[];done=false;active=false;overlay=true;heat=false;started=Date.now();$('result').innerHTML='';ui()}
 function ui(){
 $('tabs').innerHTML=names.map((s,i)=>btn('<svg viewBox="0 0 52 40"><path d="'+icons[i]+'"/><circle cx="'+[30,31,37,24,27][i]+'" cy="'+[21,15,6,9,13][i]+'" r="4"/></svg>'+s,'choose('+i+')',k==i?'on':'')).join('')
-$('bar').innerHTML=modes[k].map((s,i)=>btn(s,'choose(k,'+i+')',i==m?'on':'')).join('')+(k<2&&m==3?sel(Array.from({length:9},(_,i)=>i+2+' 点'),N-2,'N=+this.value+2;next()'):'')+(k==3?'': '<div class=push>'+sel(k?['等大','异大']:['等长','异长','斜线'],diff,'diff=+this.value;next()')+'</div>')
+$('bar').innerHTML=modes[k].map((s,i)=>btn(s,'choose(k,'+i+')',i==m?'on':'')).join('')+(k<2&&m==3?sel(Array.from({length:9},(_,i)=>i+2+' 点'),N-2,'N=+this.value+2;next()'):'')+(k==3||isDegrees()?'': '<div class=push>'+sel(k?['等大','异大']:['等长','异长','斜线'],diff,'diff=+this.value;next()')+'</div>')
 $('extra').innerHTML=(k>=2&&k!=3&&!dots()&&!strict?[ '画笔','直线','橡皮'].map((s,i)=>btn(s,'tool='+i+';ui()',tool==i?'on':'')).join(''):'')+(k==4&&m>=4?btn(pic?'更换参考图':'上传参考图',"$('file').click()")+(pic?btn('调整图片','adjust()')+btn(mark?'结束标点':'标关键点 '+anchors.length,'mark=!mark;ui()',mark?'on':'')+btn('清除标点','anchors=[];draw()'):''):'')+(k==4&&!guided()?sel(['固定位置','自由等比'],+free,'free=!!+this.value;reset()'):'')+(k&&!strict?btn('辅助线','grids()','push'):'')
 if(k==4&&!run&&(!guided()||step==4)){
  if(work)$("extra").innerHTML=""
@@ -45,15 +75,16 @@ if(k<2&&m==1){
  $('hint').textContent=k?'只标出'+(v<.5?'上':'下')+(u<.5?'左':'右')+'方的三等分交点。':'只标出靠'+(u<.5?'左':'右')+'的三等分点。'
 }
 if(quiz())setupQuiz()
+if(isDegrees())degreeForm()
 if(dots())$('hint').textContent+=' 按住已有点可拖动，点空白处添加。'
 if(work)$('hint').textContent='已载入画作 · '+(free&&!guided()?'自由等比':'固定位置')+'。提交后查看叠图和轮廓偏差。'
 $('pad').previousElementSibling.textContent=work?'我的画作':'练习'
 footer();questUI();draw();summary()}
 function footer(){ $('mix')?.remove();
-$('foot').innerHTML=done?btn('原题重练','reset()')+btn(overlay?'隐藏叠图':'显示叠图','overlay=!overlay;draw();footer()')+(k>=2?btn('热力图','heat=!heat;draw();footer()',heat?'on':''):'')+btn(guided()&&step<4?'下一步 →':'下一题 →','advance()','primary push'):(strict?'':btn('↶ 撤销','undo()')+btn('↷','restore()')+btn('清空','reset()'))+'<span class=push id=clock></span>'+btn('换一题','advance(true)','plain')+'<button class=primary id=check onclick="score()">提交答案 →</button>'
+$('foot').innerHTML=done?btn('原题重练','reset()')+btn(overlay?'隐藏叠图':'显示叠图','overlay=!overlay;draw();footer()')+(k>=2&&!isDegrees()?btn('热力图','heat=!heat;draw();footer()',heat?'on':''):'')+btn(guided()&&step<4?'下一步 →':'下一题 →','advance()','primary push'):(strict?'':btn('↶ 撤销','undo()')+btn('↷','restore()')+btn('清空','reset()'))+'<span class=push id=clock></span>'+btn('换一题','advance(true)','plain')+'<button class=primary id=check onclick="score()">提交答案 →</button>'
 if(run&&!done)$('foot').querySelector(".plain").remove();if(work&&!done)$('foot').innerHTML='<button class="primary push" id=check onclick="score()">提交比对 →</button>'
 if(work&&done)$("foot").innerHTML=btn("显示或隐藏叠图","overlay=!overlay;draw()")+btn("热力图","heat=!heat;overlay=true;draw()")+btn("调整比对","editWork()")
-if(quiz()&&!done)$('foot').innerHTML='<span id=clock></span>'+btn('换一题','advance(true)','plain push')+btn('提交答案 →','score()','primary')
+if((quiz()||isDegrees())&&!done)$('foot').innerHTML='<span id=clock></span>'+btn('换一题','advance(true)','plain push')+btn('提交答案 →','score()','primary')
 else if(!done)$('check').disabled=!ink.length&&!work
 }
 function undo(){if(dots())return rewind(past,redo);if(ink.length)redo.push(ink.pop());draw();footer()}
@@ -72,6 +103,7 @@ if(angle)size=Math.min(size,H*2)
 let cs=Math.cos(angle),sn=Math.sin(angle),map=([x,y])=>[W/2+size*((x-.5)*cs-(y-.5)*sn),H/2+size*((y-.5)*cs+(x-.5)*sn)]
 if(i)screenPoint=map;maps[i]=e=>{let r=el.getBoundingClientRect(),x=(e.clientX-r.left-W/2)/size,y=(e.clientY-r.top-H/2)/size;return [x*cs+y*sn+.5,k?y*cs-x*sn+.5:.5]}
 if(!i&&memory&&Date.now()-started>memory*1000&&!done&&!mark)return
+if(isDegrees())return degreeDrawing(c,map,size,i)
 let line=(l,col,w,p)=>path(c,l.map(map),col,w,p),dark='#283f37',orange='#e87e45',green='#168575'
 if(!i&&k==4&&m==4&&!pic){c.textAlign='center';c.fillStyle='#52645d';c.fillText('请先上传参考图',W/2,H/2);return}
 if(!i&&manual())paint(c,W/2-size/2,H/2-size/2,size)
@@ -118,7 +150,7 @@ function closestPoint(e){
  return near
 }
 $('pad').onpointerdown=e=>{
- if(quiz()||done||active||work||k==4&&m==4&&!pic)return
+ if(isDegrees()||quiz()||done||active||work||k==4&&m==4&&!pic)return
  st=maps[1](e)
  if(dots()){
   selected=closestPoint(e)
@@ -157,6 +189,11 @@ return ls}
 const mean=a=>a.reduce((v,n)=>v+n,0)/a.length,pct=v=>(v*100).toFixed(1)+'%',thin=a=>a.filter((_,i)=>i%Math.ceil(a.length/950)==0)
 function score(){
 if(done||active)return
+if(isDegrees()){
+ const field=$('degreeInput'),v=Number(field.value.trim().replace(/°$/,''))
+ if(!angles.includes(v)){$('result').textContent='请填入 15、30、45、60、75 或 90。';return}
+ guess=v;ink=[degreeLine(v)];field.blur();$('ratioForm').remove()
+}
 if(quiz()){
  const field=$('estimate'),v=Number(field.value.trim().replace(',','.'))
  if(!Number.isInteger(v/ratioUnit)||v<1||v>5){$('result').textContent='请按 '+ratioUnit+' 一档填写 1 到 5 之间的数字，例如 '+(1+ratioUnit)+'。';return}
@@ -174,7 +211,10 @@ if(k===3){
  if(Math.min(B.w,B.h)<.001){$('result').textContent='请拖出有宽度和高度的图形';return}
  ratio=(B.w/B.h)/(A.w/A.h)-1
 }
-if(dots()){
+if(isDegrees()){
+ err=Math.abs(guess-degrees)/180
+ msg='正确角度 '+degrees+'° · 你填了 '+guess+'° · '+(guess===degrees?'答对了！':(guess>degrees?'偏大 ':'偏小 ')+Math.abs(guess-degrees)+'°')
+}else if(dots()){
 if(ink.length!=answer.length){$('result').innerText='请标满 '+answer.length+' 个点，当前 '+ink.length+' 个。';return}
 let pool=answer.flat()
 for(let [p] of ink){let q=pool.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b);pool.splice(pool.indexOf(q),1);errors.push([p,q,dist(p,q)])}
@@ -218,7 +258,7 @@ setInterval(()=>{let t=Math.floor((Date.now()-started)/1000)
 if(session){let s=Math.ceil(duration-(Date.now()-session)/1000);$('day').innerText='结束训练 · '+s+'s';if(s<=0){daily();stats()}}
 if(done)return
 if(memory&&t>=memory&&t<=memory+1)draw()
-if(limit){$('clock').innerText=Math.max(0,limit-t)+'s';if(t>=limit&&!active){if(ink.length||quiz())score();if(!done){$('ratioForm')?.remove();done=true;$('result').innerText='时间到，答案未完成';answer=targets();errors=[];footer();draw()}}}else $('clock').innerText=''},500)
+if(limit){$('clock').innerText=Math.max(0,limit-t)+'s';if(t>=limit&&!active){if(ink.length||quiz()||isDegrees())score();if(!done){$('ratioForm')?.remove();done=true;$('result').innerText='时间到，答案未完成';answer=targets();errors=[];footer();draw()}}}else $('clock').innerText=''},500)
 next()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
