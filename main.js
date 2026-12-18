@@ -3,10 +3,9 @@ let k=0,m=2,diff=1,grid=[0,0],N=3,goal=[],ink=[],redo=[],done=false,active=false
 const rnd=()=>.09+.82*Math.random(),point=()=>[rnd(),rnd()],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>',sel=(arr,v,f)=>'<select onchange="'+f+'">'+arr.map((s,i)=>'<option value="'+i+'" '+(v==i?'selected':'')+'>'+s+'</option>').join('')+'</select>',shape=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],oval=(x,y,w,h)=>Array.from({length:81},(_,i)=>[x+w*Math.cos(i*Math.PI/40),y+h*Math.sin(i*Math.PI/40)]),guided=()=>k==4&&m==5,dots=()=>k<2||guided()&&[1,2].includes(step),manual=()=>k==4&&m>=4&&pic
 function choose(i,j=[2,2,0,0,0][i]){if(i&&diff==2)diff=1;k=i;m=j;step=0;layers=[];mark=false;tool=k==2&&m!=4||k==4&&!m?1:0;next()}
 levels[6][0]='九宫定位'
-let ratioLevel=0,ratioCount=0,ratioValue=1,vertical=false,graded=false
+let ratioValue=1,vertical=false
 const quiz=()=>k===3&&m===2
 function next(){
-graded=false
 factor=diff?(.57+Math.random()*.24):1
 let a=rnd(),b=rnd(),w=.31+.54*Math.random(),h=.31+.54*Math.random(),x=(1-w)/2,y=(1-h)/2
 if(k<2)goal=(m==0?[[.5,.5]]:m==1?(k?[1/3,2/3].flatMap(i=>[[i,1/3],[i,2/3]]):[[1/3,.5],[2/3,.5]]):Array.from({length:m==2?1:N},()=>k?point():[rnd(),.5])).map(p=>[p])
@@ -16,8 +15,7 @@ if(k==2&&m<2){let t=Math.random()*Math.PI;goal=[[-1,1].map(v=>[.5+v*.39*Math.cos
 if(k==2&&m==3)goal=[[[.1,a],[.3,.19],[.6,.8],[.9,b]]]
 if(k==2&&m==4)goal=[oval(.5,.5,.39,.28).slice(7,62)]
 if(quiz()){
- const easy=ratioLevel===1||(ratioLevel===0&&ratioCount<5)
- ratioValue=easy?1+Math.floor(Math.random()*9)/2:(100+Math.floor(Math.random()*401))/100
+ ratioValue=1+Math.floor(Math.random()*9)/2
  vertical=Math.random()<.5
  let length=.72+.21*Math.random()
  w=vertical?length/ratioValue:length;h=vertical?length:length/ratioValue
@@ -161,13 +159,11 @@ function score(){
 if(done||active)return
 if(quiz()){
  const field=$('estimate'),v=Number(field.value.trim().replace(',','.'))
- if(!Number.isFinite(v)||v<.1||v>50){$('result').textContent='请填写 0.1 到 50 之间的数字，例如 3.5。';return}
+ if(!Number.isInteger(v*2)||v<1||v>5){$('result').textContent='请按 0.5 一档填写 1 到 5 之间的数字，例如 3 或 3.5。';return}
  let width=vertical?1:v,height=vertical?v:1,unit=.86/Math.max(width,height)
  width*=unit;height*=unit
  ink=[shape((1-width)/2,(1-height)/2,width,height)]
  field.blur();$('ratioForm').remove()
- if(!graded&&ratioLevel===0)ratioCount++
- graded=true
 }
 if(work){ink=extractWork();if(!ink.length){$('result').textContent='未识别出画作轮廓，请调整提取方式或换一张图片。';return}}
 if(!ink.length)return
@@ -227,8 +223,7 @@ next()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
 function setupQuiz(){
- $('extra').innerHTML=sel(['自动进阶','基础 · 0.5 倍数','进阶 · 任意比例'],ratioLevel,'ratioLevel=+this.value;next()')
- $('hint').textContent=(ratioLevel===0&&ratioCount<5?'基础 '+(ratioCount+1)+'/5 · 答案是 0.5 的倍数。':ratioLevel===1?'按 0.5 的倍数估算。':'任意比例，估算到小数点后两位。')+' 短边为 1，填写长边。'
+ $('hint').textContent='短边为 1，按 0.5 一档估算长边，例如 1、1.5、2、2.5。'
  const input='<input aria-label="估计长边" id="estimate" type="text" inputmode="decimal" autocomplete="off" placeholder="?" maxlength="8" style="width:112px;background:var(--w);font-size:25px;text-align:center">'
  $('pad').parentElement.insertAdjacentHTML('beforeend','<form id="ratioForm" style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:16px" onsubmit="event.preventDefault();score()"><strong>宽 ∶ 高</strong><div style="font-size:25px">'+(vertical?'1 ∶ '+input:input+' ∶ 1')+'</div><small>输入数字，按回车或提交</small></form>')
 }
