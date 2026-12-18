@@ -3,7 +3,7 @@ let k=0,m=2,diff=1,grid=[0,0],N=3,goal=[],ink=[],redo=[],done=false,active=false
 const rnd=()=>.09+.82*Math.random(),point=()=>[rnd(),rnd()],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>',sel=(arr,v,f)=>'<select onchange="'+f+'">'+arr.map((s,i)=>'<option value="'+i+'" '+(v==i?'selected':'')+'>'+s+'</option>').join('')+'</select>',shape=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],oval=(x,y,w,h)=>Array.from({length:81},(_,i)=>[x+w*Math.cos(i*Math.PI/40),y+h*Math.sin(i*Math.PI/40)]),guided=()=>k==4&&m==5,dots=()=>k<2||guided()&&[1,2].includes(step),manual=()=>k==4&&m>=4&&pic
 function choose(i,j=[2,2,0,0,0][i]){if(i&&diff==2)diff=1;k=i;m=j;step=0;layers=[];mark=false;tool=k==2&&m!=4||k==4&&!m?1:0;next()}
 levels[6][0]='九宫定位'
-let ratioValue=1,vertical=false
+let ratioValue=1,vertical=false,ratioUnit=savedData.ratioUnit==='0.25' ? 0.25 : 0.5
 const quiz=()=>k===3&&m===2
 function next(){
 factor=diff?(.57+Math.random()*.24):1
@@ -15,7 +15,7 @@ if(k==2&&m<2){let t=Math.random()*Math.PI;goal=[[-1,1].map(v=>[.5+v*.39*Math.cos
 if(k==2&&m==3)goal=[[[.1,a],[.3,.19],[.6,.8],[.9,b]]]
 if(k==2&&m==4)goal=[oval(.5,.5,.39,.28).slice(7,62)]
 if(quiz()){
- ratioValue=1+Math.floor(Math.random()*9)/2
+ ratioValue=1+Math.floor(Math.random()*(4/ratioUnit+1))*ratioUnit
  vertical=Math.random()<.5
  let length=.72+.21*Math.random()
  w=vertical?length/ratioValue:length;h=vertical?length:length/ratioValue
@@ -159,7 +159,7 @@ function score(){
 if(done||active)return
 if(quiz()){
  const field=$('estimate'),v=Number(field.value.trim().replace(',','.'))
- if(!Number.isInteger(v*2)||v<1||v>5){$('result').textContent='请按 0.5 一档填写 1 到 5 之间的数字，例如 3 或 3.5。';return}
+ if(!Number.isInteger(v/ratioUnit)||v<1||v>5){$('result').textContent='请按 '+ratioUnit+' 一档填写 1 到 5 之间的数字，例如 '+(1+ratioUnit)+'。';return}
  let width=vertical?1:v,height=vertical?v:1,unit=.86/Math.max(width,height)
  width*=unit;height*=unit
  ink=[shape((1-width)/2,(1-height)/2,width,height)]
@@ -222,8 +222,15 @@ if(limit){$('clock').innerText=Math.max(0,limit-t)+'s';if(t>=limit&&!active){if(
 next()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
+function setRatioUnit(unit){
+ if(unit===ratioUnit)return
+ ratioUnit=unit
+ try{savedData.ratioUnit=String(unit)}catch{}
+ next()
+}
 function setupQuiz(){
- $('hint').textContent='短边为 1，按 0.5 一档估算长边，例如 1、1.5、2、2.5。'
+ $('extra').innerHTML='精度 '+[0.5,0.25].map(u=>btn(String(u),'setRatioUnit('+u+')',u===ratioUnit?'on':'')).join('')
+ $('hint').textContent='短边为 1，按 '+ratioUnit+' 一档估算长边，例如 '+(ratioUnit===0.25?'1、1.25、1.5、1.75。':'1、1.5、2、2.5。')
  const input='<input aria-label="估计长边" id="estimate" type="text" inputmode="decimal" autocomplete="off" placeholder="?" maxlength="8" style="width:112px;background:var(--w);font-size:25px;text-align:center">'
  $('pad').parentElement.insertAdjacentHTML('beforeend','<form id="ratioForm" style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:16px" onsubmit="event.preventDefault();score()"><strong>宽 ∶ 高</strong><div style="font-size:25px">'+(vertical?'1 ∶ '+input:input+' ∶ 1')+'</div><small>输入数字，按回车或提交</small></form>')
 }
