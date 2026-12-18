@@ -1,23 +1,35 @@
-const $=id=>document.getElementById(id),names=['线段定位','平面定位','角度复刻','长宽比例','图形复刻'],icons=['M4 21H48M4 15v12m44-12v12','M10 4h32v32H10zM21 5v30M31 5v30M11 15h30M11 25h30','M46 32H6L37 6M22 32Q22 26 18 22','M4 9h44v24H4zM4 4h44M24 10v22','M4 34L21 5l16 29zM27 13h20v21H27z'],modes=[['中点','三等分','任意点','多点'],['中心','四个三等分点','任意点','多点'],['角度','角度与长度','夹角','折线','弧线'],['矩形','椭圆'],['一根线','基础图形','几何组合','简笔人物','自定义图片','从点到画']]
+const $=id=>document.getElementById(id),names=['线段定位','平面定位','角度复刻','长宽比例','图形复刻'],icons=['M4 21H48M4 15v12m44-12v12','M10 4h32v32H10zM21 5v30M31 5v30M11 15h30M11 25h30','M46 32H6L37 6M22 32Q22 26 18 22','M4 9h44v24H4zM4 4h44M24 10v22','M4 34L21 5l16 29zM27 13h20v21H27z'],modes=[['中点','三等分','任意点','多点'],['中心','三等分点','任意点','多点'],['角度','角度与长度','夹角','折线','弧线'],['矩形','椭圆','比例填空'],['一根线','基础图形','几何组合','简笔人物','自定义图片','从点到画']]
 let k=0,m=2,diff=1,grid=[0,0],N=3,goal=[],ink=[],redo=[],done=false,active=false,tool=0,free=true,pic=null,step=0,layers=[],anchors=[],mark=false,overlay=true,heat=false,started,limit=0,memory=0,strict=false,session=0,duration=0,plan=[0,1,2,3,4],index=0,log=JSON.parse(savedData.forma||'[]'),factor=1,peek=false,contrast=1,crop=0
 const rnd=()=>.09+.82*Math.random(),point=()=>[rnd(),rnd()],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>',sel=(arr,v,f)=>'<select onchange="'+f+'">'+arr.map((s,i)=>'<option value="'+i+'" '+(v==i?'selected':'')+'>'+s+'</option>').join('')+'</select>',shape=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]],oval=(x,y,w,h)=>Array.from({length:81},(_,i)=>[x+w*Math.cos(i*Math.PI/40),y+h*Math.sin(i*Math.PI/40)]),guided=()=>k==4&&m==5,dots=()=>k<2||guided()&&[1,2].includes(step),manual=()=>k==4&&m>=4&&pic
 function choose(i,j=[2,2,0,0,0][i]){if(i&&diff==2)diff=1;k=i;m=j;step=0;layers=[];mark=false;tool=k==2&&m!=4||k==4&&!m?1:0;next()}
+levels[6][0]='九宫定位'
+let ratioLevel=0,ratioCount=0,ratioValue=1,vertical=false,graded=false
+const quiz=()=>k===3&&m===2
 function next(){
+graded=false
 factor=diff?(.57+Math.random()*.24):1
 let a=rnd(),b=rnd(),w=.31+.54*Math.random(),h=.31+.54*Math.random(),x=(1-w)/2,y=(1-h)/2
 if(k<2)goal=(m==0?[[.5,.5]]:m==1?(k?[1/3,2/3].flatMap(i=>[[i,1/3],[i,2/3]]):[[1/3,.5],[2/3,.5]]):Array.from({length:m==2?1:N},()=>k?point():[rnd(),.5])).map(p=>[p])
+if(k<2&&m==1)goal=[goal[Math.floor(Math.random()*goal.length)]]
 if(k==2||k==4)goal=[[[.11,a],[.89,b]]]
 if(k==2&&m<2){let t=Math.random()*Math.PI;goal=[[-1,1].map(v=>[.5+v*.39*Math.cos(t),.5+v*.39*Math.sin(t)])]}if(k==2&&m==2)goal=[[[.1,a],[.51,.85]],[[.51,.85],[.9,b]]]
 if(k==2&&m==3)goal=[[[.1,a],[.3,.19],[.6,.8],[.9,b]]]
 if(k==2&&m==4)goal=[oval(.5,.5,.39,.28).slice(7,62)]
-if(k==3)goal=[m?oval(.5,.5,w/2,h/2):shape(x,y,w,h)]
+if(quiz()){
+ const easy=ratioLevel===1||(ratioLevel===0&&ratioCount<5)
+ ratioValue=easy?1+Math.floor(Math.random()*9)/2:(100+Math.floor(Math.random()*401))/100
+ vertical=Math.random()<.5
+ let length=.72+.21*Math.random()
+ w=vertical?length/ratioValue:length;h=vertical?length:length/ratioValue
+ goal=[shape((1-w)/2,(1-h)/2,w,h)]
+}else if(k==3)goal=[m?oval(.5,.5,w/2,h/2):shape(x,y,w,h)]
 if(k==4){
 if(m==1)goal=[[shape(x,y,w,h),oval(.5,.5,w/2,h/2),[[.1,.85],[a,.12],[.92,.85],[.1,.85]],[[.1,.6],[.28,.14],[.73,.23],[.9,.8],[.45,.92],[.1,.6]]][Math.floor(Math.random()*4)]]
 if(m==2)goal=[shape(.14,.36,.44,.45),[[.14,.36],[.33,.2],[.77,.2],[.58,.36]],[[.77,.2],[.77,.65],[.58,.81]],oval(.73,.72,.18,.18)]
 if(m>=3)goal=[oval(.5,.27,.105,.11),[[.23,.21],[.48,.035],[.65,.21],[.23,.21]],[[.47,.38],[.28,.73],[.74,.73],[.53,.38]],[[.42,.47],[.25,.54],[.14,.41]],[[.59,.49],[.83,.39]],[[.43,.73],[.39,.93],[.31,.93]],[[.57,.73],[.66,.9],[.75,.9]],[[.46,.27],[.46,.29]],[[.54,.27],[.54,.29]]]
 }
 reset()}
-function reset(){work=null;past=[];pointer=null;ink=[];redo=[];done=false;active=false;overlay=true;heat=false;started=Date.now();$('result').innerHTML='';ui()}
+function reset(){$('ratioForm')?.remove();work=null;past=[];pointer=null;ink=[];redo=[];done=false;active=false;overlay=true;heat=false;started=Date.now();$('result').innerHTML='';ui()}
 function ui(){
 $('tabs').innerHTML=names.map((s,i)=>btn('<svg viewBox="0 0 52 40"><path d="'+icons[i]+'"/><circle cx="'+[30,31,37,24,27][i]+'" cy="'+[21,15,6,9,13][i]+'" r="4"/></svg>'+s,'choose('+i+')',k==i?'on':'')).join('')
 $('bar').innerHTML=modes[k].map((s,i)=>btn(s,'choose(k,'+i+')',i==m?'on':'')).join('')+(k<2&&m==3?sel(Array.from({length:9},(_,i)=>i+2+' 点'),N-2,'N=+this.value+2;next()'):'')+(k==3?'': '<div class=push>'+sel(k?['等大','异大']:['等长','异长','斜线'],diff,'diff=+this.value;next()')+'</div>')
@@ -30,6 +42,11 @@ if(k==4&&!run&&(!guided()||step==4)){
 $('label').textContent=k<2&&m<2?'示意':'参考'
 $('hint').textContent=mark?'在参考图上依次点出关节等关键位置，完成后点「结束标点」。':guided()?['① 拖出人物整体包围框','② 标出上、下、左、右四个极点','③ 对照参考标出结构关键点','④ 用几何图形概括身体，提交后叠图检查','⑤ 沿结构草稿画出最终线稿'][step]:k<2?'在练习'+(k?'方框内':'线段上')+['点出中心位置。','标出全部三等分'+(k?'交点。':'点。'),'点击与橙点比例相同的位置。','依次复刻所有橙点的相对位置。'][m]:k==2?'拖动画出相同的'+modes[k][m]+'，注意倾斜方向。':k==3?'沿对角线拖动，复刻参考图的宽高比，大小不限。':'在练习区复刻参考轮廓。'+(free?'允许平移和等比缩放。':'保持在方框内的相对位置。')
 $('pad').parentNode.parentNode.className=k>=2?'drawing':''
+if(k<2&&m==1){
+ const [u,v]=goal[0][0]
+ $('hint').textContent=k?'只标出'+(v<.5?'上':'下')+(u<.5?'左':'右')+'方的三等分交点。':'只标出靠'+(u<.5?'左':'右')+'的三等分点。'
+}
+if(quiz())setupQuiz()
 if(dots())$('hint').textContent+=' 按住已有点可拖动，点空白处添加。'
 if(work)$('hint').textContent='已载入画作 · '+(free&&!guided()?'自由等比':'固定位置')+'。提交后查看叠图和轮廓偏差。'
 $('pad').previousElementSibling.textContent=work?'我的画作':'练习'
@@ -38,7 +55,8 @@ function footer(){ $('mix')?.remove();
 $('foot').innerHTML=done?btn('原题重练','reset()')+btn(overlay?'隐藏叠图':'显示叠图','overlay=!overlay;draw();footer()')+(k>=2?btn('热力图','heat=!heat;draw();footer()',heat?'on':''):'')+btn(guided()&&step<4?'下一步 →':'下一题 →','advance()','primary push'):(strict?'':btn('↶ 撤销','undo()')+btn('↷','restore()')+btn('清空','reset()'))+'<span class=push id=clock></span>'+btn('换一题','advance(true)','plain')+'<button class=primary id=check onclick="score()">提交答案 →</button>'
 if(run&&!done)$('foot').querySelector(".plain").remove();if(work&&!done)$('foot').innerHTML='<button class="primary push" id=check onclick="score()">提交比对 →</button>'
 if(work&&done)$("foot").innerHTML=btn("显示或隐藏叠图","overlay=!overlay;draw()")+btn("热力图","heat=!heat;overlay=true;draw()")+btn("调整比对","editWork()")
-if(!done)$('check').disabled=!ink.length&&!work
+if(quiz()&&!done)$('foot').innerHTML='<span id=clock></span>'+btn('换一题','advance(true)','plain push')+btn('提交答案 →','score()','primary')
+else if(!done)$('check').disabled=!ink.length&&!work
 }
 function undo(){if(dots())return rewind(past,redo);if(ink.length)redo.push(ink.pop());draw();footer()}
 function restore(){if(dots())return rewind(redo,past);if(redo.length)ink.push(redo.pop());draw();footer()}
@@ -64,6 +82,10 @@ else{
 if(k==1||k==4&&(!free||guided()))line(shape(0,0,1,1),k==1?dark:'#b4beb4',k==1?2:1)
 let n=strict?0:peek?3:grid[i]
 if(n){line(shape(0,0,1,1),'#839a90',1);c.setLineDash([4,4]);for(let j=1;j<n;j++){line([[j/n,0],[j/n,1]],'#849e92',1);line([[0,j/n],[1,j/n]],'#849e92',1)}c.setLineDash([])}
+}
+if(k===3&&done){
+ const figure=i?ink:goal
+ if(figure.length)squareCuts(c,map,bounds(figure.flat()),size)
 }
 if(!i){
 if(!manual())goal.forEach(l=>line(l,k<2?orange:dark,2.4))
@@ -98,7 +120,7 @@ function closestPoint(e){
  return near
 }
 $('pad').onpointerdown=e=>{
- if(done||active||work||k==4&&m==4&&!pic)return
+ if(quiz()||done||active||work||k==4&&m==4&&!pic)return
  st=maps[1](e)
  if(dots()){
   selected=closestPoint(e)
@@ -137,11 +159,25 @@ return ls}
 const mean=a=>a.reduce((v,n)=>v+n,0)/a.length,pct=v=>(v*100).toFixed(1)+'%',thin=a=>a.filter((_,i)=>i%Math.ceil(a.length/950)==0)
 function score(){
 if(done||active)return
+if(quiz()){
+ const field=$('estimate'),v=Number(field.value.trim().replace(',','.'))
+ if(!Number.isFinite(v)||v<.1||v>50){$('result').textContent='请填写 0.1 到 50 之间的数字，例如 3.5。';return}
+ let width=vertical?1:v,height=vertical?v:1,unit=.86/Math.max(width,height)
+ width*=unit;height*=unit
+ ink=[shape((1-width)/2,(1-height)/2,width,height)]
+ field.blur();$('ratioForm').remove()
+ if(!graded&&ratioLevel===0)ratioCount++
+ graded=true
+}
 if(work){ink=extractWork();if(!ink.length){$('result').textContent='未识别出画作轮廓，请调整提取方式或换一张图片。';return}}
 if(!ink.length)return
 answer=manual()&&!guided()?pixels():targets();errors=[]
 if(!answer.length){$('result').innerText=step==2?'请先点击「标关键点」，在参考图上标注关节。':'未检测到线条，请调整对比度或换用深色线稿。';return}
 let A=bounds(answer.flat()),B=bounds(ink.flat()),err,msg='',ratio=(B.w+.0001)/(B.h+.0001)*(A.h+.0001)/(A.w+.0001)-1
+if(k===3){
+ if(Math.min(B.w,B.h)<.001){$('result').textContent='请拖出有宽度和高度的图形';return}
+ ratio=(B.w/B.h)/(A.w/A.h)-1
+}
 if(dots()){
 if(ink.length!=answer.length){$('result').innerText='请标满 '+answer.length+' 个点，当前 '+ink.length+' 个。';return}
 let pool=answer.flat()
@@ -162,6 +198,10 @@ if(k==2&&m<=1){let ang=l=>Math.atan2(l.at(-1)[1]-l[0][1],l.at(-1)[0]-l[0][0]),v=
 done=true;active=false;mark=false
 let pts=Math.max(0,Math.round(100-err*(k==3?200:k==2&&m==1?300:450))),review=guided()&&step==3
 $('result').innerText=(review?'结构草稿 · 请对照轮廓自评':pts+' 分　'+msg)+'　绿色为参考答案'+(work?'。复杂画面按提取轮廓估算，仅供参考。':'')
+if(k===3){
+ const a=describeRatio(A),b=describeRatio(B)
+ $('result').innerHTML='<strong>'+pts+' 分　'+msg.split(' · ').pop()+'</strong><br>参考 '+a+'<br>你的答案 '+b+'<br><small>以短边为 1，绿色为完整正方形，橙色为余量。'+(m===1?'椭圆按外接矩形切分。':'')+'</small>'
+}
 if(!review){log.push({t:Date.now(),k,m,step,err,pts,grid:strict?'0,0':grid.join(),diff,time:Math.round((Date.now()-started)/1000),dx:dots()?mean(errors.map(([p,q])=>p[0]-q[0])):null});savedData.forma=JSON.stringify(log.slice(-8000))}
 footer();if(work)$('foot').insertAdjacentHTML('afterend','<div id="mix">参考轮廓透明度 <input type="range" min="5" max="100" value="'+opacity*100+'" oninput="opacity=this.value/100;overlay=true;draw()"></div>');draw();summary();if(run)finishQ(pts)}
 function modal(title,html){$('box').innerHTML='<div class=row><b>'+title+'</b>'+btn('✕',"$('box').close()",'plain push')+'</div>'+html;$('box').showModal()}
@@ -182,10 +222,36 @@ setInterval(()=>{let t=Math.floor((Date.now()-started)/1000)
 if(session){let s=Math.ceil(duration-(Date.now()-session)/1000);$('day').innerText='结束训练 · '+s+'s';if(s<=0){daily();stats()}}
 if(done)return
 if(memory&&t>=memory&&t<=memory+1)draw()
-if(limit){$('clock').innerText=Math.max(0,limit-t)+'s';if(t>=limit&&!active){if(ink.length)score();if(!done){done=true;$('result').innerText='时间到，答案未完成';answer=targets();errors=[];footer();draw()}}}else $('clock').innerText=''},500)
+if(limit){$('clock').innerText=Math.max(0,limit-t)+'s';if(t>=limit&&!active){if(ink.length||quiz())score();if(!done){$('ratioForm')?.remove();done=true;$('result').innerText='时间到，答案未完成';answer=targets();errors=[];footer();draw()}}}else $('clock').innerText=''},500)
 next()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 
+function setupQuiz(){
+ $('extra').innerHTML=sel(['自动进阶','基础 · 0.5 倍数','进阶 · 任意比例'],ratioLevel,'ratioLevel=+this.value;next()')
+ $('hint').textContent=(ratioLevel===0&&ratioCount<5?'基础 '+(ratioCount+1)+'/5 · 答案是 0.5 的倍数。':ratioLevel===1?'按 0.5 的倍数估算。':'任意比例，估算到小数点后两位。')+' 短边为 1，填写长边。'
+ const input='<input aria-label="估计长边" id="estimate" type="text" inputmode="decimal" autocomplete="off" placeholder="?" maxlength="8" style="width:112px;background:var(--w);font-size:25px;text-align:center">'
+ $('pad').parentElement.insertAdjacentHTML('beforeend','<form id="ratioForm" style="position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:16px" onsubmit="event.preventDefault();score()"><strong>宽 ∶ 高</strong><div style="font-size:25px">'+(vertical?'1 ∶ '+input:input+' ∶ 1')+'</div><small>输入数字，按回车或提交</small></form>')
+}
+function splitRatio(b){
+ let tall=b.h>b.w,unit=Math.min(b.w,b.h),n=Math.round(Math.max(b.h,b.w)/unit*1e8)/1e8
+ return {tall,unit,n,count:Math.floor(n),rest:n-Math.floor(n)}
+}
+function describeRatio(b){
+ const {tall,n,count,rest}=splitRatio(b),fmt=v=>+v.toFixed(3)
+ return '<b style="font-size:16px">'+(tall?'1 ∶ '+fmt(n):fmt(n)+' ∶ 1')+'</b>　'+count+' 个正方形'+(rest>.0005?' + '+fmt(rest):'')
+}
+function squareCuts(c,map,b,size){
+ const {unit,tall,count,rest}=splitRatio(b)
+ if(unit<=0)return
+ const [x,y]=map([b.x,b.y]),u=unit*size
+ c.save();c.translate(x,y);if(tall)c.transform(0,1,1,0,0,0)
+ c.strokeStyle='#498673';c.lineWidth=1.2
+ for(let j=0;j<count;j++){
+  c.fillStyle=j%2?'#8dbd9e55':'#8dbd9e2b';c.fillRect(j*u,0,u,u);c.strokeRect(j*u,0,u,u)
+ }
+ if(rest>0){c.fillStyle='#ef955688';c.fillRect(count*u,0,rest*u,u);c.strokeStyle='#d87636';c.strokeRect(count*u,0,rest*u,u)}
+ c.restore()
+}
 function pickWork(){
  if(m===4&&!pic){$('result').textContent='请先上传参考图，再选择你的画作。';return}
  const input=document.getElementById("workFile")||document.createElement('input');input.id='workFile';input.hidden=true;input.value='';document.body.appendChild(input)
